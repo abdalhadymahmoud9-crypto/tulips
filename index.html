@@ -354,7 +354,7 @@ function layout(){
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   cv.style.width=W+'px';cv.style.height=H+'px';
 
-  // art keeps 9:16; on wide screens it is centred, full-bleed on phones
+  // art keeps 9:16 and is centred; edges fade into the black page
   let h=H,w=h*(AW/AH);
   if(w>W){w=W;h=w*(AH/AW);}
   stageW=w;stageH=h;stageX=(W-w)/2;stageY=(H-h)/2;
@@ -440,10 +440,12 @@ function sampleCells(rot,zoom){
       const lum=0.299*r0+0.587*g0+0.114*b0;
       // crush the haze to black, then lift contrast a touch
       const k=lum<16?0:Math.min(1.18,(lum-16)/170);
+      const edge=Math.min(1,py/(AH*0.085),Math.min(1,(AH-py)/(AH*0.05)),
+                        Math.min(1,px/(AW*0.045)),Math.min(1,(AW-px)/(AW*0.045)));
       cellIdx[j*cols+i]=quant(
-        Math.min(255,(r0-14)*1.26*(0.66+k*0.50)),
-        Math.min(255,(g0-14)*1.18*(0.66+k*0.50)),
-        Math.min(255,(b0-14)*1.14*(0.66+k*0.50)),
+        Math.min(255,(r0-14)*1.26*(0.66+k*0.50)*edge),
+        Math.min(255,(g0-14)*1.18*(0.66+k*0.50)*edge),
+        Math.min(255,(b0-14)*1.14*(0.66+k*0.50)*edge),
         ((j&3)<<2)|(i&3));
     }
   }
