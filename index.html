@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>tulips</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f0bcc2'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="tulips.jpg">
+<link rel="preload" as="image" href="tulips-plate.jpg">
 <!--
   still: Nuray / Pexels, free licence
   https://www.pexels.com/photo/bouquet-of-pink-tulips-in-a-glass-vase-20438880/
@@ -524,7 +524,7 @@
     ['    v = [c + t * 26 ', ''], ['for', 'kw'], [' c ', ''], ['in', 'kw'], [' px]', ''], ['\n', ''],
     ['    return', 'kw'], [' ', ''], ['min', 'fn'], ['(palette, key=', ''], ['lambda', 'kw'], [' c: dist(c, v))', ''], ['\n', ''],
     ['\n', ''],
-    ['tulips = dither(load("tulips.jpg"), PALETTE)', ''], ['\n', ''],
+    ['tulips = dither(load("tulips-plate.jpg"), PALETTE)', ''], ['\n', ''],
     ['tulips.save("tulips-dither.png")', ''], ['\n', ''],
     ['# same dot size, same gap, every frame', 'cm']
   ];
@@ -606,7 +606,7 @@
 
   img.onload = function () { ready = true; ditherFrame(0); };
   img.onerror = function () { ready = false; };
-  img.src = 'tulips.jpg';
+  img.src = 'tulips-plate.jpg';
 
   var resizeTimer = 0;
   window.addEventListener('resize', function () {
