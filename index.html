@@ -118,7 +118,7 @@ const PINK = [
 ];
 const CREAM = [
   [0,0,0],[28,18,10],[54,36,20],[82,56,32],[112,80,48],[142,104,64],
-  [176,136,88],[204,164,114],[226,192,142],[240,212,172],[248,230,200],
+  [180,134,86],[208,160,108],[230,188,136],[242,208,166],[250,228,196],
   [252,240,220]
 ];
 const GREEN = [
@@ -649,7 +649,12 @@ function resize() {
   const ag = art.getContext('2d');
   ag.fillStyle = '#000';
   ag.fillRect(0, 0, AW, AH);
+  ag.save();
+  ag.translate(AW * 0.5, AH * 0.46);
+  ag.scale(0.82, 0.82);
+  ag.translate(-AW * 0.5, -AH * 0.46);
   drawBouquet(ag, AW, AH);
+  ag.restore();
 
   buildDots();
   seedParticles();
