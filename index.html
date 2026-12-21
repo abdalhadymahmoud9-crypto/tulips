@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>tulips</title>
+<meta name="description" content="A tulip bouquet, drawn dot by dot in code.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M16 27c0-6-3-9-3-12 0-2 1.4-3 3-3s3 1 3 3c0 3-3 6-3 12z' fill='%23cf8b95'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#000;overflow:hidden;-webkit-text-size-adjust:100%}
+  body{display:grid;place-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+  .stage{
+    position:relative;
+    width:min(100vw,56.25vh); width:min(100vw,56.25dvh);
+    height:100vh; height:100dvh;
+    overflow:hidden;background:#000;isolation:isolate;
+  }
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  .code{
+    position:absolute;
+    left:calc(var(--sw) * .072);
+    right:calc(var(--sw) * .06);
+    top:calc(var(--sh) * .735);
+    bottom:calc(var(--sh) * .045);
+    overflow:hidden;
+    opacity:0;
+    transition:opacity 1.8s ease 1.2s;
+    pointer-events:none;
+    -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.15) 0%, #000 18%, #000 100%);
+            mask-image:linear-gradient(to bottom, rgba(0,0,0,.15) 0%, #000 18%, #000 100%);
+  }
+  .code.on{opacity:1}
+  .fname{
+    font-size:calc(var(--sw) * .0205);
+    letter-spacing:.02em;
+    color:rgba(198,196,190,.62);
+    margin-bottom:calc(var(--sw) * .016);
+    font-weight:400;
+  }
+  .body{position:relative}
+  .ln{display:flex;white-space:pre;font-size:calc(var(--sw) * .0196);line-height:1.72;letter-spacing:0}
+  .ln .n{
+    flex:0 0 calc(var(--sw) * .052);
+    text-align:right;
+    padding-right:calc(var(--sw) * .018);
+    color:rgba(150,150,150,.20);
+    font-size:calc(var(--sw) * .0178);
+    user-select:none;
+  }
+  .ln .c{color:#9aa096;white-space:pre}
+  .kw{color:#93aabd}.st{color:#9dae86}.nm{color:#c6a888}.cm{color:#5f6d66}.fn{color:#cfd2cb}.op{color:#9aa39c}
+
+  .snd{
+    position:absolute;
+    right:calc(var(--sw) * .058);
+    bottom:calc(var(--sh) * .034);
+    width:calc(var(--sw) * .098);height:calc(var(--sw) * .098);
+    min-width:34px;min-height:34px;
+    border-radius:50%;
+    border:1px solid rgba(255,198,212,.18);
+    background:rgba(255,186,206,.035);
+    color:rgba(255,216,226,.62);
+    display:grid;place-items:center;padding:0;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    opacity:0;transition:opacity .9s ease,color .3s ease,border-color .3s ease;
+  }
+  .snd.on{opacity:1}
+  .snd svg{width:54%;height:54%;display:block}
+  .snd .x{display:none}
+  .snd.muted{color:rgba(255,216,226,.26);border-color:rgba(255,198,212,.10)}
+  .snd.muted .w1,.snd.muted .w2{display:none}
+  .snd.muted .x{display:block}
+
+  .shot .code,.shot .snd{opacity:1 !important;transition:none !important}
+  .shot .code{-webkit-mask-image:none;mask-image:none}
+
+  .cursor{
+    display:inline-block;width:.55em;height:1em;vertical-align:-.16em;
+    background:#c9ccc5;opacity:.85;
+    animation:blink 1.1s steps(1,end) infinite;
+  }
+  @keyframes blink{0%,49%{opacity:.85}50%,100%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="scene"></canvas>
+  <button class="snd" id="sndBtn" aria-label="Sound" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.6v4.8h3.1L12 18.2V5.8L7.1 9.6H4z" fill="currentColor" stroke="none" opacity=".85"/>
+      <path class="w1" d="M15.2 9.4a4 4 0 0 1 0 5.2"/>
+      <path class="w2" d="M17.6 6.9a7.4 7.4 0 0 1 0 10.2"/>
+      <path class="x" d="M15.4 9.5l4.6 5M20 9.5l-4.6 5"/>
+    </svg>
+  </button>
+  <audio id="snd" src="sound.mp3" loop preload="auto" playsinline></audio>
+  <div class="code" id="code">
+    <div class="fname">tulips.py</div>
+    <div class="body" id="body"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ------------------------------------------------------------------ art -- */
+
+const PINK = [
+  [0,0,0],[26,11,15],[46,18,24],[66,27,35],[90,39,50],[114,52,64],
+  [140,68,80],[166,88,98],[190,112,118],[212,140,142],[230,170,166],
+  [242,196,190],[248,218,208],[252,236,228],[255,248,242]
+];
+const CREAM = [
+  [0,0,0],[28,18,10],[54,36,20],[82,56,32],[112,80,48],[142,104,64],
+  [176,136,88],[204,164,114],[226,192,142],[240,212,172],[248,230,200],
+  [252,240,220]
+];
+const GREEN = [
+  [0,0,0],[20,26,13],[38,48,24],[58,70,36],[82,96,52],[108,122,70]
+];
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const PINK_L = PINK.map(lum), CREAM_L = CREAM.map(lum), GREEN_L = GREEN.map(lum);
+
+const BAYER = (() => {
+  const m = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+  const out = new Float32Array(16);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) out[y*4+x] = (m[y][x] + 0.5) / 16;
+  return out;
+})();
+
+const TONES = {
+  rose:  ["#360f17","#6a2836","#9a4152","#bd6b74","#d59a92"],
+  blush: ["#401820","#74323f","#a75a68","#c67e7e","#dba79c"],
+  deep:  ["#250a10","#4b1b26","#7a3242","#a95c68","#cd8d88"],
+  cream: ["#423026","#755a3e","#a5855a","#c9a97c","#e6d1aa"],
+};
+
+let W = 0, H = 0, DPR = 1, cellCSS = 3, cols = 0, rows = 0;
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+let art = null, dotCanvas = null, bloom = null;
+let petals = [], sparks = [];
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- bouquet, in a 1000-unit-wide design space -------------------------- */
+
+function petal(g, cx, cy, w, h, tilt, tone, s) {
+  const [c0, c1, c2, c3, c4] = TONES[tone];
+  const width = s === 0 ? w * 0.46 : w * 0.37;
+  const height = s === 0 ? h : h * 0.93;
+  const lean = s * w * 0.30;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(tilt + s * 0.17);
+
+  const grad = g.createLinearGradient(0, height * 0.5, lean, -height * 0.55);
+  grad.addColorStop(0.00, c0);
+  grad.addColorStop(0.32, c1);
+  grad.addColorStop(0.68, s === 0 ? c3 : c2);
+  grad.addColorStop(1.00, s === 0 ? c4 : c3);
+
+  g.beginPath();
+  g.moveTo(0, height * 0.54);
+  g.bezierCurveTo(-width * 0.92, height * 0.28, -width * 1.06, -height * 0.22, lean - width * 0.52, -height * 0.46);
+  g.quadraticCurveTo(lean - width * 0.18, -height * 0.62, lean, -height * 0.56);
+  g.quadraticCurveTo(lean + width * 0.18, -height * 0.62, lean + width * 0.52, -height * 0.46);
+  g.bezierCurveTo(width * 1.06, -height * 0.22, width * 0.92, height * 0.28, 0, height * 0.54);
+  g.closePath();
+  g.fillStyle = grad;
+  g.fill();
+  g.strokeStyle = 'rgba(28,10,14,.34)';
+  g.lineWidth = width * 0.055;
+  g.stroke();
+
+  g.globalAlpha = s === 0 ? 0.16 : 0.07;
+  g.strokeStyle = 'rgba(255,242,232,.9)';
+  g.lineWidth = width * 0.16;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(-width * 0.12, height * 0.44);
+  g.bezierCurveTo(-width * 0.88, height * 0.10, -width * 0.92, -height * 0.26, lean - width * 0.36, -height * 0.44);
+  g.stroke();
+  g.restore();
+}
+
+function tulip(g, cx, cy, w, h, tilt, tone) {
+  petal(g, cx, cy, w, h, tilt, tone, -1);
+  petal(g, cx, cy, w, h, tilt, tone, 1);
+  petal(g, cx, cy, w, h, tilt, tone, 0);
+}
+
+function leaf(g, x, y, len, wid, rot, dark) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  const grad = g.createLinearGradient(0, 0, 0, -len);
+  grad.addColorStop(0, dark ? '#333a22' : '#4c5630');
+  grad.addColorStop(0.7, dark ? '#4a5530' : '#6c7a42');
+  grad.addColorStop(1, dark ? '#5c6a3a' : '#8b9a58');
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(-wid, -len * 0.45, 0, -len);
+  g.quadraticCurveTo(wid, -len * 0.45, 0, 0);
+  g.fillStyle = grad;
+  g.fill();
+  g.restore();
+}
+
+function drawBouquet(g, AW, AH) {
+  const r = mulberry(7717);
+  const pt = AH * 0.415;          // paper top edge
+  const tip = AH * 0.715;         // paper point
+  const hh = AH * 0.146;          // tulip head height
+  const hw = 168;                 // tulip head width
+
+  // warm haze behind the bouquet
+  const haze = g.createRadialGradient(500, pt - hh * 0.45, 30, 500, pt - hh * 0.35, AW * 0.62);
+  haze.addColorStop(0, 'rgba(104,56,42,.10)');
+  haze.addColorStop(0.45, 'rgba(58,32,26,.03)');
+  haze.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = haze;
+  g.fillRect(0, 0, AW, AH);
+
+  // stems
+  g.lineCap = 'round';
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const x0 = 500 + (t - 0.5) * 110;
+    const x1 = 500 + (t - 0.5) * 470;
+    g.strokeStyle = i % 2 ? '#2e3a1c' : '#43512a';
+    g.lineWidth = 12;
+    g.beginPath();
+    g.moveTo(x0, tip - 40);
+    g.quadraticCurveTo(x0 + (x1 - x0) * 0.35, pt + hh * 0.1, x1, pt - hh * 0.30);
+    g.stroke();
+  }
+
+  // leaves peeking out of the paper
+  leaf(g, 372, pt + 46, AH * 0.17, 62, -0.62, true);
+  leaf(g, 634, pt + 30, AH * 0.18, 66, 0.66, false);
+
+  const rows = [
+    { n: 6, cy: pt - hh * 1.34, spread: 132, size: 0.82, tone: ['deep','rose','blush','cream','rose','deep'] },
+    { n: 5, cy: pt - hh * 1.06, spread: 146, size: 0.90, tone: ['rose','blush','rose','blush','rose'] },
+    { n: 4, cy: pt - hh * 0.78, spread: 158, size: 0.97, tone: ['blush','deep','blush','rose'] },
+    { n: 3, cy: pt - hh * 0.48, spread: 172, size: 1.04, tone: ['rose','blush','deep'] },
+  ];
+  for (const row of rows) {
+    for (let i = 0; i < row.n; i++) {
+      const x = 500 + (i - (row.n - 1) / 2) * row.spread + (r() - 0.5) * 14;
+      const y = row.cy + (r() - 0.5) * 18;
+      const tilt = (i - (row.n - 1) / 2) * 0.085 + (r() - 0.5) * 0.08;
+      g.save();
+      g.globalAlpha = 0.58;
+      g.fillStyle = '#0b0406';
+      g.filter = 'blur(8px)';
+      g.beginPath();
+      g.ellipse(x + 12, y + hh * 0.18, hw * row.size * 0.50, hh * row.size * 0.44, tilt, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      tulip(g, x, y, hw * row.size, hh * row.size, tilt, row.tone[i]);
+    }
+  }
+  tulip(g, 188, pt - hh * 0.30, hw * 0.56, hh * 0.62, -0.48, 'deep');
+  tulip(g, 812, pt - hh * 0.26, hw * 0.54, hh * 0.60, 0.50, 'blush');
+
+  // kraft paper cone
+  const pg = g.createLinearGradient(250, 0, 750, 0);
+  pg.addColorStop(0.00, '#ddc59b');
+  pg.addColorStop(0.13, '#c9ae82');
+  pg.addColorStop(0.44, '#ab8c5e');
+  pg.addColorStop(0.76, '#7d6238');
+  pg.addColorStop(1.00, '#523d24');
+  g.beginPath();
+  g.moveTo(252, pt + 4);
+  g.quadraticCurveTo(340, pt + 62, 424, pt + 40);
+  g.quadraticCurveTo(500, pt + 22, 576, pt + 40);
+  g.quadraticCurveTo(660, pt + 62, 748, pt + 4);
+  g.lineTo(574, tip - 50);
+  g.quadraticCurveTo(500, tip + 12, 426, tip - 50);
+  g.closePath();
+  g.fillStyle = pg;
+  g.fill();
+
+  g.save();
+  g.clip();
+  g.strokeStyle = 'rgba(84,62,44,.30)';
+  g.lineWidth = 10;
+  for (const tx of [316, 500, 686]) {
+    g.beginPath();
+    g.moveTo(tx, pt);
+    g.quadraticCurveTo(tx + (500 - tx) * 0.5, pt + (tip - pt) * 0.55, 500 + (tx - 500) * 0.03, tip);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,246,220,.16)';
+  g.lineWidth = 8;
+  for (const tx of [286, 404, 596, 714]) {
+    g.beginPath();
+    g.moveTo(tx, pt);
+    g.quadraticCurveTo(tx + (500 - tx) * 0.5, pt + (tip - pt) * 0.55, 500 + (tx - 500) * 0.03, tip);
+    g.stroke();
+  }
+  const sh = g.createLinearGradient(0, pt - 4, 0, pt + 150);
+  sh.addColorStop(0, 'rgba(30,16,12,.72)');
+  sh.addColorStop(1, 'rgba(30,16,12,0)');
+  g.fillStyle = sh;
+  g.fillRect(200, pt - 20, 620, 180);
+  const lg = g.createLinearGradient(250, 0, 400, 0);
+  lg.addColorStop(0, 'rgba(255,250,228,.16)');
+  lg.addColorStop(1, 'rgba(255,250,228,0)');
+  g.fillStyle = lg;
+  g.fillRect(250, pt, 170, tip - pt);
+  const rg = g.createLinearGradient(600, 0, 760, 0);
+  rg.addColorStop(0, 'rgba(28,14,10,0)');
+  rg.addColorStop(1, 'rgba(28,14,10,.62)');
+  g.fillStyle = rg;
+  g.fillRect(590, pt, 180, tip - pt);
+  g.restore();
+
+  // ribbon
+  const ry = tip - 126;
+  g.save();
+  g.translate(500, ry);
+  g.save();
+  g.globalAlpha = 0.5;
+  g.fillStyle = '#120709';
+  g.filter = 'blur(14px)';
+  g.beginPath();
+  g.ellipse(6, 16, 168, 56, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  g.scale(1.22, 1.22);
+  const rb = g.createLinearGradient(-160, -70, 160, 90);
+  rb.addColorStop(0, '#f4b8bf');
+  rb.addColorStop(0.42, '#d98f9c');
+  rb.addColorStop(1, '#8d4a58');
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(s * 76, -86, s * 184, -48, s * 150, 20);
+    g.bezierCurveTo(s * 116, 76, s * 36, 46, 0, 8);
+    g.closePath();
+    g.fillStyle = rb;
+    g.fill();
+    g.strokeStyle = 'rgba(60,20,28,.45)';
+    g.lineWidth = 5;
+    g.stroke();
+  }
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 6);
+    g.bezierCurveTo(s * 28, 56, s * 64, 100, s * 48, 144);
+    g.lineTo(s * 18, 132);
+    g.bezierCurveTo(s * 28, 90, s * 8, 48, 0, 16);
+    g.closePath();
+    g.fillStyle = s < 0 ? '#c9838f' : '#a86476';
+    g.fill();
+  }
+  g.beginPath();
+  g.ellipse(0, 2, 26, 19, 0, 0, Math.PI * 2);
+  g.fillStyle = '#e9a7b0';
+  g.fill();
+  g.strokeStyle = 'rgba(60,20,28,.5)';
+  g.lineWidth = 4;
+  g.stroke();
+  g.restore();
+
+  g.globalCompositeOperation = 'lighter';
+  const key = g.createRadialGradient(300, pt - hh * 1.1, 10, 340, pt - hh * 0.6, AW * 0.55);
+  key.addColorStop(0, 'rgba(255,206,164,.07)');
+  key.addColorStop(0.55, 'rgba(255,178,140,.04)');
+  key.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = key;
+  g.fillRect(0, 0, AW, AH);
+  g.globalCompositeOperation = 'source-over';
+
+  const vg = g.createLinearGradient(0, tip - 80, 0, tip + 120);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,.85)');
+  g.fillStyle = vg;
+  g.fillRect(0, tip - 80, AW, 220);
+}
+
+/* ---- dither to a dot field ---------------------------------------------- */
+
+function bracket(ramp, lums, L) {
+  let i = 1;
+  while (i < lums.length - 1 && lums[i] < L) i++;
+  const lo = lums[i - 1], hi = lums[i];
+  const t = hi > lo ? (L - lo) / (hi - lo) : 0;
+  return [ramp[i - 1], ramp[i], t];
+}
+
+function buildDots() {
+  const small = document.createElement('canvas');
+  small.width = cols; small.height = rows;
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(art, 0, 0, cols, rows);
+  const src = sctx.getImageData(0, 0, cols, rows).data;
+
+  const cellDev = Math.max(3, Math.round(cellCSS * DPR));
+  const gap = Math.max(1, Math.round(cellDev * 0.20));
+  const size = Math.max(1, cellDev - gap);
+  const off = Math.floor(gap / 2);
+
+  dotCanvas = document.createElement('canvas');
+  dotCanvas.width = canvas.width;
+  dotCanvas.height = canvas.height;
+  const dctx = dotCanvas.getContext('2d');
+  dctx.fillStyle = '#000';
+  dctx.fillRect(0, 0, dotCanvas.width, dotCanvas.height);
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = (y * cols + x) * 4;
+      const r = src[i], g = src[i + 1], b = src[i + 2];
+      if (r + g + b < 48) continue;
+      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      const d = mx - mn;
+      let hue = 0;
+      if (d > 6) {
+        if (mx === r) hue = ((g - b) / d + 6) % 6;
+        else if (mx === g) hue = (b - r) / d + 2;
+        else hue = (r - g) / d + 4;
+        hue *= 60;
+      }
+      let ramp = PINK, lums = PINK_L;
+      if (d > 6 && hue >= 95 && hue <= 175 && g > r * 1.05) { ramp = GREEN; lums = GREEN_L; }
+      else if (d > 6 && hue >= 18 && hue < 65) { ramp = CREAM; lums = CREAM_L; }
+      const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const [c1, c2, t] = bracket(ramp, lums, L);
+      const th = BAYER[(y & 3) * 4 + (x & 3)];
+      const col = th < t ? c2 : c1;
+      dctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      dctx.fillRect(x * cellDev + off, y * cellDev + off, size, size);
+    }
+  }
+
+  bloom = document.createElement('canvas');
+  bloom.width = Math.max(2, Math.round(W * DPR / 7));
+  bloom.height = Math.max(2, Math.round(H * DPR / 7));
+}
+
+/* ---- petals and glints -------------------------------------------------- */
+
+function seedParticles() {
+  const r = mulberry(3311);
+  petals = [];
+  const n = reduce ? 0 : 16;
+  for (let i = 0; i < n; i++) {
+    petals.push({
+      x: r(), y: r(),
+      vy: 0.012 + r() * 0.020,
+      sway: 0.008 + r() * 0.020,
+      phase: r() * 6.28,
+      spin: (r() - 0.5) * 1.6,
+      rot: r() * 6.28,
+      size: 0.6 + r() * 1.1,
+      tone: r(),
+      alpha: 0.35 + r() * 0.5,
+    });
+  }
+  sparks = [];
+  for (let i = 0; i < 12; i++) {
+    sparks.push({ x: 0.18 + r() * 0.64, y: 0.10 + r() * 0.42, rate: 0.5 + r() * 1.6, phase: r(), size: 0.5 + r() * 0.8 });
+  }
+}
+
+function drawPetals(g, t) {
+  for (const p of petals) {
+    p.y += p.vy / 60;
+    p.rot += p.spin / 60;
+    if (p.y > 1.1) { p.y = -0.08; p.x = Math.random(); }
+    const x = (p.x + Math.sin(t * 0.7 + p.phase) * p.sway) * W;
+    const y = p.y * H;
+    const s = p.size * (W / 390) * 3.1;
+    g.save();
+    g.translate(x, y);
+    g.rotate(p.rot);
+    g.globalAlpha = p.alpha;
+    g.fillStyle = p.tone < 0.45 ? '#d99aa2' : p.tone < 0.8 ? '#eec3c0' : '#f0e0cc';
+    g.beginPath();
+    g.moveTo(0, -s);
+    g.quadraticCurveTo(s * 0.9, -s * 0.2, 0, s);
+    g.quadraticCurveTo(-s * 0.9, -s * 0.2, 0, -s);
+    g.fill();
+    g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
+/* ------------------------------------------------------------------ code -- */
+
+const SOURCE = `"""tulips.py -- a bouquet, one dot at a time."""
+import numpy as np
+
+W, H   = 1000, 1778
+CELL   = 3.0
+BAYER  = ordered(4)                     # 4x4 threshold
+PAPER  = (0.352 * H, 0.600 * H)         # top edge, point
+
+PALETTE = (
+    (0.00, (  0,   0,   0)),
+    (0.14, ( 66,  30,  38)),
+    (0.32, (120,  58,  68)),
+    (0.50, (178, 102, 110)),
+    (0.66, (224, 164, 164)),
+    (0.80, (247, 222, 212)),
+    (0.90, (228, 208, 180)),
+    (1.00, (255, 246, 236)),
+)
+
+def tulip(cx, cy, w, h, tilt, tone):
+    for k, a in enumerate((-0.9, 0.0, 0.9)):     # three petals
+        petal = cup(cx, cy, w * (1 - .18 * k), h, tilt + a)
+        shade = tone * (0.72 + 0.14 * k)
+        grid.add(petal, shade, rim=0.045)
+
+def bouquet():
+    for row, n, dy in ((0, 5, -1.16), (1, 4, -0.86), (2, 3, -0.56)):
+        for i in range(n):
+            x = W / 2 + (i - (n - 1) / 2) * 138
+            tulip(x, PAPER[0] + dy * H * 0.117,
+                  148, H * 0.117, tilt=(i - n / 2) * 0.075,
+                  tone=0.9 + 0.05 * row)
+
+def dither(img, stops, threshold):
+    lum  = img @ (0.2126, 0.7152, 0.0722)
+    near = np.abs(lum[..., None] - stops).argmin(-1)
+    mix  = (lum - stops[near]) / np.gradient(stops)[near]
+    return stops[np.where(threshold < mix, near + 1, near)]
+
+if __name__ == "__main__":
+    grid = Grid(W, H, CELL)
+    bouquet()
+    frame = dither(grid.image(), PALETTE, BAYER)
+    frame[::1]                          # breathe
+    save(frame, "tulips.mp4", fps=60)
+`;
+
+const TOKEN_RE = /("""[\s\S]*?"""|"[^"]*"|#[^\n]*|\b(?:def|for|in|if|import|return|from|class|while|else|elif|and|or|not|None|True|False|np|enumerate|range)\b|\d+\.?\d*|[A-Za-z_]\w*|\s+|.)/g;
+
+function tokenize(src) {
+  const out = [];
+  const re = new RegExp(TOKEN_RE.source, 'g');
+  let m;
+  while ((m = re.exec(src))) {
+    const s = m[0];
+    let cls = '';
+    if (s.startsWith('"""') || s.startsWith('"')) cls = 'st';
+    else if (s.startsWith('#')) cls = 'cm';
+    else if (/^(def|for|in|if|import|return|from|class|while|else|elif|and|or|not|None|True|False)$/.test(s)) cls = 'kw';
+    else if (/^(np|enumerate|range|len|print)$/.test(s)) cls = 'fn';
+    else if (/^\d/.test(s)) cls = 'nm';
+    out.push({ s, cls });
+  }
+  return out;
+}
+
+const codeEl = document.getElementById('body');
+const codeBox = document.getElementById('code');
+let tokens = [], ti = 0, ci = 0, curLine = null, curCell = null, curSpan = null, lineNo = 0;
+let typing = false;
+
+function resetCode() {
+  codeEl.innerHTML = '';
+  tokens = tokenize(SOURCE);
+  ti = 0; ci = 0; lineNo = 0;
+  newLine();
+}
+
+function newLine() {
+  lineNo++;
+  curLine = document.createElement('div');
+  curLine.className = 'ln';
+  const n = document.createElement('span');
+  n.className = 'n';
+  n.textContent = String(lineNo).padStart(2, '0');
+  curCell = document.createElement('span');
+  curCell.className = 'c';
+  curLine.appendChild(n);
+  curLine.appendChild(curCell);
+  codeEl.appendChild(curLine);
+  curSpan = null;
+  const maxLines = Math.max(6, Math.floor((H * 0.26) / (W * 0.0196 * 1.72)));
+  while (codeEl.children.length > maxLines) codeEl.removeChild(codeEl.firstChild);
+}
+
+function typeStep() {
+  if (ti >= tokens.length) { typing = false; setTimeout(() => { resetCode(); typing = true; }, 3200); return; }
+  const tk = tokens[ti];
+  if (tk.s === '\n') {
+    ti++; ci = 0; newLine(); return;
+  }
+  if (ci === 0) {
+    curSpan = document.createElement('span');
+    if (tk.cls) curSpan.className = tk.cls;
+    curCell.appendChild(curSpan);
+  }
+  curSpan.textContent += tk.s[ci];
+  ci++;
+  if (ci >= tk.s.length) { ti++; ci = 0; }
+}
+
+/* --------------------------------------------------------------- render -- */
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  W = Math.max(220, Math.round(r.width));
+  H = Math.max(320, Math.round(r.height));
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  stage.style.setProperty('--sw', W + 'px');
+  stage.style.setProperty('--sh', H + 'px');
+
+  cellCSS = Math.max(2.6, W / 126);
+  cols = Math.round(W / cellCSS);
+  rows = Math.round(H / cellCSS);
+
+  const AW = 1000;
+  const AH = Math.round(AW * H / W);
+  art = document.createElement('canvas');
+  art.width = AW; art.height = AH;
+  const ag = art.getContext('2d');
+  ag.fillStyle = '#000';
+  ag.fillRect(0, 0, AW, AH);
+  drawBouquet(ag, AW, AH);
+
+  buildDots();
+  seedParticles();
+}
+
+let last = performance.now(), t = 0;
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += reduce ? 0 : dt;
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  // bouquet drifts a hair, snapped to whole device pixels so the dots stay crisp
+  const driftX = reduce ? 0 : Math.round(Math.sin(t * 0.42) * 1.2 * DPR);
+  const driftY = reduce ? 0 : Math.round((Math.sin(t * 0.31 + 1.1) * 1.6 - 0.4) * DPR);
+  ctx.drawImage(dotCanvas, driftX / DPR, driftY / DPR, W, H);
+
+  if (bloom) {
+    const bctx = bloom.getContext('2d');
+    bctx.clearRect(0, 0, bloom.width, bloom.height);
+    bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(bloom, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // light beam, slowly breathing across the top left
+  const bx = 0.18 + Math.sin(t * 0.11) * 0.05;
+  const beam = ctx.createLinearGradient(W * (bx - 0.45), 0, W * (bx + 0.5), H * 0.75);
+  beam.addColorStop(0.00, 'rgba(255,206,158,0)');
+  beam.addColorStop(0.32, `rgba(255,206,158,${0.055 + Math.sin(t * 0.5) * 0.012})`);
+  beam.addColorStop(0.60, 'rgba(255,186,140,0.02)');
+  beam.addColorStop(1.00, 'rgba(255,186,140,0)');
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = beam;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+
+  drawPetals(ctx, t);
+
+  // glints on the bouquet
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of sparks) {
+    const tw = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (s.rate * t * 0.35 + s.phase)), 9);
+    if (tw < 0.06) continue;
+    const x = s.x * W, y = s.y * H, sz = s.size * 9;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, sz);
+    gg.addColorStop(0, `rgba(255,240,228,${0.75 * tw})`);
+    gg.addColorStop(0.4, `rgba(255,200,190,${0.18 * tw})`);
+    gg.addColorStop(1, 'rgba(255,200,190,0)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(x - sz, y - sz, sz * 2, sz * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // vignette
+  const vg = ctx.createRadialGradient(W * 0.5, H * 0.34, W * 0.12, W * 0.5, H * 0.42, W * 0.95);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.72, 'rgba(0,0,0,.30)');
+  vg.addColorStop(1, 'rgba(0,0,0,.72)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ go -- */
+
+const snd = document.getElementById('snd');
+const sndBtn = document.getElementById('sndBtn');
+snd.volume = 0.9;
+let audioStarted = false;
+
+function startAudio() {
+  if (audioStarted) return;
+  audioStarted = true;
+  sndBtn.classList.add('on');
+  snd.play().then(() => {
+    sndBtn.classList.remove('muted');
+    sndBtn.setAttribute('aria-pressed', 'true');
+  }).catch(() => {
+    sndBtn.classList.add('muted');
+    sndBtn.setAttribute('aria-pressed', 'false');
+  });
+}
+
+window.addEventListener('pointerdown', startAudio);
+window.addEventListener('keydown', startAudio);
+sndBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!audioStarted) { startAudio(); return; }
+  if (snd.paused) {
+    snd.play();
+    sndBtn.classList.remove('muted');
+    sndBtn.setAttribute('aria-pressed', 'true');
+  } else {
+    snd.pause();
+    sndBtn.classList.add('muted');
+    sndBtn.setAttribute('aria-pressed', 'false');
+  }
+});
+setTimeout(() => sndBtn.classList.add('on'), 1600);
+
+const SHOT = location.search.includes('shot');
+
+function start() {
+  resize();
+  if (location.search.includes('raw')) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(art, 0, 0, W, H);
+    return;
+  }
+  resetCode();
+  typing = true;
+  codeBox.classList.add('on');
+  if (SHOT) {
+    if (document.documentElement) document.documentElement.classList.add('shot');
+    for (let i = 0; i < 900; i++) typeStep();
+    typing = false;
+    sndBtn.classList.add('on');
+  }
+  requestAnimationFrame(frame);
+  setInterval(() => { if (typing) typeStep(); }, 16);
+}
+
+let rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 200); });
+
+start();
+})();
+</script>
+</body>
+</html>
