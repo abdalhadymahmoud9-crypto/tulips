@@ -184,7 +184,7 @@ function paintBouquet(g){
   const r=mulberry(77123);
   const pt=758, tip=1232;
   g.save();
-  g.translate(500,958);g.scale(1.22,1.22);g.translate(-500,-880);
+  /* fit transform applied by the caller */
 
   const haze=g.createRadialGradient(430,470,30,500,560,520);
   haze.addColorStop(0,'rgba(104,44,54,0)');haze.addColorStop(0.55,'rgba(52,18,26,0)');
@@ -310,12 +310,6 @@ function paintBouquet(g){
   g.fillStyle=kg;g.fill();g.strokeStyle='rgba(50,15,25,.40)';g.lineWidth=4;g.stroke();
   g.restore();
 
-  g.globalCompositeOperation='lighter';
-  const key=g.createRadialGradient(280,270,20,350,540,760);
-  key.addColorStop(0,'rgba(255,208,166,.18)');key.addColorStop(0.5,'rgba(255,172,140,.055)');
-  key.addColorStop(1,'rgba(0,0,0,0)');
-  g.fillStyle=key;g.fillRect(-400,-400,AW+800,AH+800);
-  g.globalCompositeOperation='source-over';
 
   const vg=g.createLinearGradient(0,tip-130,0,tip+160);
   vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.94)');
@@ -327,8 +321,35 @@ function paintBouquet(g){
 const artCv=document.createElement('canvas');
 artCv.width=AW;artCv.height=AH;
 const artCtx=artCv.getContext('2d',{willReadFrequently:true});
+const measCv=document.createElement('canvas');measCv.width=AW;measCv.height=AH;
+const measCtx=measCv.getContext('2d');
+function artBBox(){
+  measCtx.setTransform(1,0,0,1,0,0);
+  measCtx.fillStyle='#000';measCtx.fillRect(0,0,AW,AH);
+  paintBouquet(measCtx);
+  const d=measCtx.getImageData(0,0,AW,AH).data;
+  let x0=AW,y0=AH,x1=0,y1=0;
+  for(let y=0;y<AH;y++){
+    for(let x=0;x<AW;x++){
+      const i=(y*AW+x)*4;
+      if(d[i]>26||d[i+1]>26||d[i+2]>26){
+        if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      }
+    }
+  }
+  if(x1<=x0||y1<=y0) return {x0:0,y0:0,x1:AW-1,y1:AH-1};
+  return {x0,y0,x1,y1};
+}
+const FIT=0.735;   // bouquet occupies this share of the art rect on its tight side
+const bb=artBBox();
+const bw=Math.max(1,bb.x1-bb.x0), bh=Math.max(1,bb.y1-bb.y0);
+const bcx=(bb.x0+bb.x1)/2, bcy=(bb.y0+bb.y1)/2;
+const fitS=Math.min(AW*FIT/bw, AH*FIT/bh);
+artCtx.setTransform(1,0,0,1,0,0);
 artCtx.fillStyle='#000';artCtx.fillRect(0,0,AW,AH);
+artCtx.setTransform(fitS,0,0,fitS, AW/2-bcx*fitS, AH/2-bcy*fitS);
 paintBouquet(artCtx);
+artCtx.setTransform(1,0,0,1,0,0);
 const ART=artCtx.getImageData(0,0,AW,AH).data;
 
 /* ============================================================
@@ -392,9 +413,21 @@ function layout(){
   vigGrad=ctx.createRadialGradient(W*0.5,H*0.46,Math.min(W,H)*0.28,W*0.5,H*0.5,Math.max(W,H)*0.78);
   vigGrad.addColorStop(0,'rgba(0,0,0,0)');
   vigGrad.addColorStop(1,'rgba(0,0,0,0.78)');
+  bloomGrad=ctx.createLinearGradient(W*0.02,H*0.02,W*1.0,H*0.92);
+  bloomGrad.addColorStop(0,'rgba(255,210,175,0.20)');
+  bloomGrad.addColorStop(0.35,'rgba(255,164,150,0.075)');
+  bloomGrad.addColorStop(0.75,'rgba(255,120,140,0.02)');
+  bloomGrad.addColorStop(1,'rgba(0,0,0,0)');
+  // one wide beam gradient, built once; the frame just slides it
+  beamGrad=ctx.createLinearGradient(-W*1.6,0,W*1.6,H*0.95);
+  beamGrad.addColorStop(0.00,'rgba(255,214,180,0)');
+  beamGrad.addColorStop(0.34,'rgba(255,210,175,0.015)');
+  beamGrad.addColorStop(0.50,'rgba(255,206,168,0.20)');
+  beamGrad.addColorStop(0.62,'rgba(255,150,150,0.03)');
+  beamGrad.addColorStop(1.00,'rgba(0,0,0,0)');
   bloomSprite=makeBloom();
 }
-let vigGrad=null,bloomSprite=null;
+let vigGrad=null,bloomSprite=null,bloomGrad=null,beamGrad=null;
 function makeBloom(){
   const S=200;
   const c=document.createElement('canvas');
@@ -408,6 +441,8 @@ function makeBloom(){
   return c;
 }
 
+/* precomputed palette lookup: 16 bayer phases x 16^3 rgb levels */
+const LUT=new Uint8Array(16*16*16*16);
 /* nearest palette colour with a bayer offset */
 function quant(r,g,b,bi){
   const t=(BAYER[bi]-0.5)*26;
@@ -421,6 +456,14 @@ function quant(r,g,b,bi){
   if(r*r+g*g+b*b<400) return 0;
   return best;
 }
+
+(function buildLUT(){
+  for(let bi=0;bi<16;bi++)
+    for(let r=0;r<16;r++)
+      for(let g=0;g<16;g++)
+        for(let b=0;b<16;b++)
+          LUT[((bi*16+r)*16+g)*16+b]=quant(r*17,g*17,b*17,bi);
+})();
 
 let rotPhase=0, scalePhase=0;
 function sampleCells(rot,zoom){
@@ -442,11 +485,12 @@ function sampleCells(rot,zoom){
       const k=lum<16?0:Math.min(1.18,(lum-16)/170);
       const edge=Math.min(1,py/(AH*0.085),Math.min(1,(AH-py)/(AH*0.05)),
                         Math.min(1,px/(AW*0.045)),Math.min(1,(AW-px)/(AW*0.045)));
-      cellIdx[j*cols+i]=quant(
-        Math.min(255,(r0-16)*1.10*(0.62+k*0.44)*edge),
-        Math.min(255,(g0-16)*1.07*(0.62+k*0.44)*edge),
-        Math.min(255,(b0-16)*1.06*(0.62+k*0.44)*edge),
-        ((j&3)<<2)|(i&3));
+      const m=(0.62+k*0.44)*edge;
+      let rr=((r0-16)*1.10*m)|0, gg=((g0-16)*1.07*m)|0, bb=((b0-16)*1.06*m)|0;
+      if(rr<0)rr=0; else if(rr>255)rr=255;
+      if(gg<0)gg=0; else if(gg>255)gg=255;
+      if(bb<0)bb=0; else if(bb>255)bb=255;
+      cellIdx[j*cols+i]=LUT[((((((j&3)<<2)|(i&3))*16+(rr>>4))*16+(gg>>4))*16+(bb>>4))];
     }
   }
 }
@@ -490,19 +534,19 @@ const petals=[];
 function spawnPetal(burst){
   const t=Math.random();
   petals.push({
-    x:stageX+stageW*(0.16+Math.random()*0.68),
+    x:stageX+stageW*(0.08+Math.random()*0.84),
     y:stageY+stageH*(0.12+Math.random()*0.30),
-    vy:18+Math.random()*34,
-    vx:(Math.random()-0.5)*16,
+    vy:46+Math.random()*52,
+    vx:(Math.random()-0.5)*22,
     ph:Math.random()*6.28,
     sw:8+Math.random()*22,
-    sz:(burst?1.5:1)+Math.random()*1.6,
+    sz:(burst?1.6:1)+Math.random()*1.9,
     col:Math.random()<0.68?'#b35b72':(Math.random()<0.5?'#e098a4':'#7c3348'),
     col2:Math.random()<0.6?'#e098a4':'#f8dccb',
     life:0,max:7+Math.random()*5,
     spin:Math.random()*6.28
   });
-  if(petals.length>140) petals.shift();
+  if(petals.length>60) petals.shift();
 }
 function drawPetals(dt,glow){
   for(let i=petals.length-1;i>=0;i--){
@@ -677,12 +721,15 @@ function typeCode(dt){
 /* ---- loop ---- */
 const SHOT = location.search.indexOf('shot')>=0;
 let last=SHOT?0:performance.now(), t0=SHOT?0:performance.now();
-let lastRot=999,lastZoom=999;
+let sampleRot=999,sampleZoom=999;
 let frames=0,fpsT=0,fps=0;
-let grainTick=0,grainI=0;
+let grainTick=0,grainI=0,petalCd=0.35;
 
+const FT=[]; let ftMax=0;
 function frame(now){
-  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  const raw_dt=(now-last)/1000;
+  if(raw_dt>0&&raw_dt<1){FT.push(raw_dt*1000); if(FT.length>300)FT.shift();}
+  const dt=Math.min(0.05,raw_dt); last=now;
   const t=(now-t0)/1000;
 
   const raw=readAudio();
@@ -692,46 +739,59 @@ function frame(now){
   // intro
   const introP=Math.min(1,(t-0.15)/2.6);
 
-  // slow rotation + breathing (very slow)
-  const rot=Math.sin(t*0.13)*0.030;
-  const zoom=1+Math.sin(t*0.21)*0.012;
+  // constant motion, independent of audio: 7s sway + slow drift + breathing
+  const rot=Math.sin(t*(Math.PI*2/7.0))*0.055
+           +Math.sin(t*(Math.PI*2/3.3)+1.1)*0.014
+           +Math.sin(t*(Math.PI*2/41.0))*0.075;
+  const zoom=1+Math.sin(t*(Math.PI*2/5.6))*0.028;
 
   ctx.fillStyle='#000';
   ctx.fillRect(0,0,W,H);
 
   // art
-  if(introP<1 || Math.abs(rot-lastRot)>0.0006 || Math.abs(zoom-lastZoom)>0.0004){
-    sampleCells(rot,zoom);
-    lastRot=rot;lastZoom=zoom;
+  // the dither is rebuilt ~30x/s; between rebuilds the dot layer is rotated by the
+  // small angle it has moved, so the dots still move every frame at 60fps
+  if(introP<1 || Math.abs(rot-sampleRot)>0.0016 || Math.abs(zoom-sampleZoom)>0.004){
+    sampleCells(rot,zoom); sampleRot=rot; sampleZoom=zoom;
     compose(introP,1);
   } else {
-    // cached frame: just blit
+    const dcx=stageX+stageW*0.5, dcy=stageY+stageH*0.5, dz=zoom/sampleZoom;
+    ctx.save();
+    ctx.translate(dcx,dcy); ctx.rotate(rot-sampleRot); ctx.scale(dz,dz); ctx.translate(-dcx,-dcy);
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(gridCv,0,0,gridCv.width,gridCv.height,stageX,stageY,cols*DOT,rows*DOT);
+    ctx.restore();
   }
 
-  // warm beam bloom (upper-left), cached sprite
+  // a warm beam that travels across the bouquet, plus a breathing key light
   ctx.save();
   ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha=0.07+bass*0.15;
-  const bs=stageW*1.7;
-  const bx=stageX+stageW*0.20-bs*0.5, by=stageY+stageH*0.14-bs*0.5;
-  ctx.drawImage(bloomSprite,bx,by,bs,bs);
+  if(location.search.indexOf('nobeam')<0){
+  const bx=Math.sin(t*0.62)*W*0.55;
+  ctx.globalAlpha=0.55+0.22*Math.sin(t*0.9)+bass*0.25;
+  ctx.translate(bx,0);
+  ctx.fillStyle=beamGrad;
+  ctx.fillRect(-bx,0,W,H);
+  ctx.translate(-bx,0);
+  }
+  ctx.globalAlpha=0.28+0.14*Math.sin(t*0.55+2.0);
+  ctx.fillStyle=bloomGrad;
+  ctx.fillRect(0,0,W,H);
   ctx.restore();
 
-  // petals
-  beatCd-=dt;
+  // petals fall all the time; the audio only adds bursts on top
+  beatCd-=dt; petalCd-=dt;
   if(started && bass>0.42 && beatCd<=0){ spawnPetal(true); beatCd=0.16; }
-  else if(started && Math.random()<dt*1.4) spawnPetal(false);
+  if(petalCd<=0){ spawnPetal(false); petalCd=1.05+Math.random()*0.55; }
   drawPetals(dt,1+bass);
 
   // vignette
-  ctx.fillStyle=vigGrad;
-  ctx.fillRect(0,0,W,H);
+  if(location.search.indexOf('novig')<0){ctx.fillStyle=vigGrad;
+  ctx.fillRect(0,0,W,H);}
 
   // grain
   grainTick+=dt;
-  if(grainTick>0.075){
+  if(grainTick>0.075 && location.search.indexOf('nograin')<0){
     grainTick=0; grainI=(grainI+1)%grainTiles.length;
     ctx.save();
     ctx.globalAlpha=0.55;
@@ -758,6 +818,10 @@ if(SHOT){
     n++;
     if(tt<3200) tIntro+=d; else { tSteady+=d; nS++; }
   }
+  window.__probe=()=>{const a=FT.slice().sort((x,y)=>x-y);return {n:a.length,avg:a.length?+(a.reduce((p,c)=>p+c,0)/a.length).toFixed(1):0,
+    p50:a.length?+a[(a.length*0.5)|0].toFixed(1):0,p95:a.length?+a[(a.length*0.95)|0].toFixed(1):0,
+    max:a.length?+a[a.length-1].toFixed(1):0,over20:a.filter(v=>v>20).length,
+    fps:+(fps||0).toFixed(1),composes:composeCount,dots:cols*rows,W,H,petals:petals.length};};
   document.title=('SHOTLOG composes='+composeCount+' dots='+(cols*rows)+' introPerFrame='+(tIntro/Math.max(1,n/2)).toFixed(2)+' steadyPerFrame='+(tSteady/Math.max(1,nS)).toFixed(2)+' steadyN='+nS);
 } else {
   (function loop(now){ frame(now); requestAnimationFrame(loop); })(performance.now());
